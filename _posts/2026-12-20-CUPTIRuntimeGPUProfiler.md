@@ -1,7 +1,7 @@
 ---
 title: CUPTI(1) — Runtime GPU Profiling
 by: hdimmfh
-date: 2026-12-19 07:52:43 +0900
+date: 2026-12-19 07:52:44 +0900
 categories: [GPU, CUDA]
 tags: [GPU Profiling, CUDA, CUPTI, PM Sampling]
 mermaid: true
