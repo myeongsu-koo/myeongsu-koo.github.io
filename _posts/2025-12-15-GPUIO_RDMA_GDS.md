@@ -40,9 +40,9 @@ To remove these bottlenecks, data movement evolved across three major axes:
     - GPU-visible memory mapping
 3. **GDS (2020+)**
     - NVMe ↔ GPU Memory
-    - Storage bypasses CPU entirely
+    - Direct transfers bypass host-memory staging
 
-Each layer progressively removes the CPU from the data path.
+These technologies reduce CPU involvement in moving payloads.
 
 ---
 
@@ -72,7 +72,7 @@ The CPU’s role is reduced to:
 - Descriptor submission
 - Control-plane orchestration
 
-No payload data passes through CPU caches.
+On the direct path, payloads bypass host-memory staging.
 
 ---
 
@@ -93,9 +93,8 @@ Local NVMe SSD → GPU Memory
 NVMe → System Memory → GPU Memory
 ```
 
-- 2 DMA hops
-- CPU page cache involvement
-- Higher latency
+- Host-memory staging before the GPU transfer
+- Possible page-cache involvement for buffered I/O
 
 ### With GDS
 
@@ -104,10 +103,8 @@ NVMe ──DMA──▶ GPU Memory
 ```
 
 Characteristics:
-- Single DMA operation
-- No CPU copy
-- No cache pollution
-- Deterministic latency
+- Direct DMA to GPU memory in supported configurations
+- Host-memory staging can occur in [compatibility mode](https://docs.nvidia.com/gpudirect-storage/overview-guide/functional-overview.html)
 
 > GDS treats GPU memory as a first-class I/O target.
 
@@ -115,7 +112,7 @@ Characteristics:
 
 ## ④ Remote GDS Data Movement
 
-Remote GDS extends the same principle **across hosts**.
+Remote GDS extends the same principle **across hosts**. The diagram shows an NVMe-oF example. Supported network file systems can also provide a direct path.
 
 ![GPU Remote Data Movement](https://github.com/hdimmfh/hdimmfh.github.io/blob/main/_data/blog-img-repo/img/gpu/architecture/history_gpu_data_movement_layer_remote_gds.png?raw=true)
 *Figure 3. GPU Remote Data Movement.*
@@ -139,9 +136,6 @@ Key technologies involved:
 
 ## ⑤ TL;DR
 
-- RDMA removed CPU from **network data paths**
-- GPUDirect RDMA extended RDMA to **GPU memory**
-- GDS removed CPU from **storage I/O**
-- Remote GDS combines both:
-    - NVMe-oF + RDMA + GDS
-    - GPU ↔ Storage, end-to-end, zero-copy
+- RDMA lets NICs move data between registered memory regions.
+- GPUDirect RDMA extends direct NIC access to GPU memory.
+- GDS can transfer data between supported local or remote storage and GPU memory without a host staging buffer.

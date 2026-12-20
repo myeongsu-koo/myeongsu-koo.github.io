@@ -19,10 +19,10 @@ Modern NVIDIA GPUs rely on **massive concurrency** rather than making a single w
 On A100:
 
 - 4 SM partitions
-- 1 warp issued per partition per cycle
-- Max 4 executing warps per SM
+- Up to one eligible warp selected per partition per cycle
+- Up to 64 resident warps per SM
 
-Active warps (16–64+) only increase the chance that at least one warp is *eligible* when others stall.
+Having more resident warps can increase the chance that a scheduler finds an eligible warp when others stall.
 
 ---
 
@@ -33,10 +33,10 @@ A single SM is divided into 4 independent partitions, each containing:
 - Warp Scheduler  
 - Dispatch Unit  
 - Register File slice  
-- L0/L1 cache slice  
+- L0 instruction cache  
 - Execution pipelines (FP32 / INT / LDST / Tensor)
 
-Each partition selects its own warp every cycle:
+Each partition can select an eligible warp to issue in a cycle:
 
 ```
 Partition 0 → warp A
@@ -56,30 +56,24 @@ Partition 3 → warp D
 ## ③ Warp States — Active, Eligible, Stalled, Selected
 
 - Active :
-    - Active = Eligible + Stalled + Selected
+    - Active = Eligible + Stalled
     - Warp is resident on the SM.
 - Eligible — warp is ready to issue
 - Stalled — warp is waiting (memory, dependency, pipeline)
 - Selected — warp chosen by the scheduler this cycle
 
 > ⚠️ Note: \
-> A Selected warp is also conceptually `a subset of eligible warps`, but separating it provides a clearer view of the full state distribution. A stalled warp does not leave the SM; it simply cannot issue.
+> The scheduler selects an eligible warp to issue. A stalled warp stays resident until it can issue again.
 ---
 
 ## ④ Cache Line Hit vs Cache Line Divergence
 
-1. Case1 : `Same` Cache Line Hit (Ideal)
-    - 32 threads hit same line  
-    - 1 transaction  
-    - Zero contention
+1. **Coalesced access**  
+   When 32 threads read consecutive 4-byte words beginning at a 32-byte-aligned address, the warp requests four 32-byte sectors.
+2. **Scattered access**  
+   When those addresses span more sectors, the warp requests more sectors. Cache hits can avoid fetching data from lower levels, while the address pattern determines how many sectors the warp touches.
 
-2. Case2 : `Different` Cache Line Hits  
-Even when all accesses are hits:
-- Multiple load requests  
-- L1 port contention  
-- Extra cycles  
-
-This is effectively **micro‑serialization inside the cache**.
+See the [CUDA Best Practices Guide](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/#coalesced-access-to-global-memory) for examples.
 
 ---
 
@@ -95,17 +89,15 @@ This is effectively **micro‑serialization inside the cache**.
 
 2. When 32 threads hit `32 different banks`:
     - all banks operate in **parallel**  
-    - zero cycles wasted  
+    - no bank conflict for that warp request  
 
-Even if other warps hit the same bank, SMEM is so fast that cross‑warp conflicts are rarely harmful.
-> ✔️ Within a warp → distribute accesses `across banks` \
-> ✔️ Across warps → `low risk`; SMEM is conflict‑resistant
+A shared-memory bank conflict occurs when lanes in one warp request different addresses in the same bank. A read of the same word by multiple lanes can be broadcast.
 
 ---
 
 ## ⑥ How Latency Hiding Works
 
-Latency hiding = swap out a `stalled warp` for a `ready(eligible) warp`.
+A scheduler hides latency by issuing instructions from an eligible warp while other resident warps wait.
 
 When a warp stalls:
 ```
@@ -115,11 +107,7 @@ else:
     no eligible warp → wasted cycle
 ```
 
-Requirement for full throughput on A100:  
-> Eligible warps ≥ 4** (one per partition)
-
-Warp refill is instant:
-> Warp X finishes → another becomes eligible.
+For all four schedulers to select a warp in the same cycle, each needs an eligible warp in its own pool. Issuing from every scheduler can help sustain throughput, which also depends on the instruction mix and execution pipelines.
 
 ---
 
@@ -147,7 +135,7 @@ Warp refill is instant:
 | Stalled Warp | Waiting |
 | Selected Warp | Issued this cycle |
 | Partition Rule | 1 warp per cycle |
-| A100 Limit | 4 executing warps |
+| A100 Schedulers | Up to four warp selections per SM per cycle |
 | Latency Hiding | Needs eligible warps |
 
 ---
@@ -155,10 +143,9 @@ Warp refill is instant:
 ## ⑨ TL;DR
 
 - A100 SM = 4 independent partitions  
-- Each partition issues **one warp per cycle**  
-- True execution parallelism = **4 warps per SM**  
+- Each partition can select **one eligible warp per cycle**. Multiple warps can remain resident and have work in flight.  
 - Occupancy increases the chance of eligible warps  
-- Latency hiding = replacing stalled warps instantly  
+- Latency hiding = issuing from eligible warps while others wait  
 - No eligible warp → cycle wasted
 
 Maintaining enough **eligible warps** is the real key to GPU performance.

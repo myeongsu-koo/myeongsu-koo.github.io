@@ -9,7 +9,7 @@ tags: [MPS, MIG, MxGPU, CUDA, ROCm]
 🔍**Understanding Modern GPU Virtualization**
 
 > “One GPU, many jobs — but not all sharing is the same.” \
-> In this post, we’ll explore how `cVIDIA MPS`, `NVIDIA MIG`, and `AMD MxGPU` differ in design, purpose, and execution model.
+> In this post, we’ll explore how `NVIDIA MPS`, `NVIDIA MIG`, and `AMD MxGPU` differ in design, purpose, and execution model.
 
 ---
 
@@ -26,7 +26,7 @@ They can now be **shared across multiple processes or even multiple virtual mach
 
 ## ② MPS — Multi-Process Service
 
-`MPS` allows multiple CUDA processes (typically MPI ranks) to share a single GPU concurrently. It replaces CUDA’s per-process context scheduling with a single shared context, reducing overhead.
+`MPS` allows multiple CUDA processes (typically MPI ranks) to share a single GPU concurrently. MPS lets clients submit work concurrently and can reduce context-switch overhead. Volta and newer GPUs give each client its own GPU address space.
 
 ![NVIDIA MPS Architecture](https://github.com/hdimmfh/hdimmfh.github.io/blob/main/_data/blog-img-repo/img/gpu/architecture/nvidia-mps-architecture.png?raw=true)
 *Figure 1. NVIDIA MPS Architecture.*
@@ -57,14 +57,14 @@ They can now be **shared across multiple processes or even multiple virtual mach
 ✔️ Key traits
 - Type: Hardware-level virtualization  
 - Scope: Independent GPU partitions per job or container  
-- Isolation:** Strong — each MIG instance behaves like a separate GPU  
+- Isolation: Strong — each MIG instance behaves like a separate GPU  
 - Management: Controlled via `nvidia-smi mig` or Kubernetes device plugin  
-- Compatibility: Requires A100 or newer GPUs  
+- Compatibility: Requires a GPU model that supports MIG  
 
 ✔️ Memory & performance
 - No shared VRAM region; each instance has fixed VRAM capacity.  
 - Fault isolation between MIG instances.  
-- No context sharing or inter-instance communication.
+- CUDA IPC across GPU instances is unsupported. R570 supports P2P between MIG instances on the same physical GPU.
 
 ✔️ Best for
 - Multi-tenant environments (Kubernetes, Slurm) where **strict isolation** and **predictable QoS** are required.
@@ -73,7 +73,7 @@ They can now be **shared across multiple processes or even multiple virtual mach
 
 ## ④ MxGPU — AMD’s Multiuser GPU
 
-`MxGPU (Multiuser GPU)` is AMD’s SR-IOV–based GPU virtualization solution.Unlike NVIDIA’s MIG or MPS, it’s designed from the start for virtual machines (VMs).
+`MxGPU (Multiuser GPU)` is AMD’s SR-IOV–based GPU virtualization solution. Unlike NVIDIA’s MIG or MPS, it’s designed from the start for virtual machines (VMs).
 
 ![AMD MxGPU Architecture](https://github.com/hdimmfh/hdimmfh.github.io/blob/main/_data/blog-img-repo/img/gpu/architecture/amd-sr-iov-mxgpu-architecture.jpg?raw=true)
 *Figure 3. AMD SR-IOV MxGPU Architecture.*
@@ -121,8 +121,7 @@ They can now be **shared across multiple processes or even multiple virtual mach
 - **MIG** ≈ “many GPUs inside one GPU”  
 - **MxGPU** ≈ “one GPU shared across many VMs”
 
-> ⚠️ These technologies are **mutually exclusive** on a single device.  
-> You cannot enable MIG and MPS on the same GPU simultaneously.
+> CUDA MPS can run on a MIG instance to share that partition among multiple CUDA processes. The MPS client limit scales with the compute instance size.
 
 ---
 
@@ -139,6 +138,6 @@ They can now be **shared across multiple processes or even multiple virtual mach
 ## 📚 References
 
 - [NVIDIA MPS Documentation](https://docs.nvidia.com/deploy/mps/index.html)  
-- [NVIDIA MIG User Guide](https://docs.nvidia.com/datacenter/tesla/mig-user-guide/index.html)  
+- [NVIDIA MIG User Guide](https://docs.nvidia.com/datacenter/tesla/mig-user-guide/latest/deployment-considerations.html)  
 - [AMD MxGPU (SR-IOV) Overview](https://www.amd.com/en/technologies/sr-iov.html)  
 - [ROCm Documentation](https://rocmdocs.amd.com/en/latest/)  

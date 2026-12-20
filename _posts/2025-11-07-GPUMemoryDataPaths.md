@@ -8,7 +8,7 @@ tags: [GPU, PCIe, BAR, Switch, RDMA, GDS, Memory]
 
 🔍**GPU Memory Data Paths — How Bytes Actually Move**
 
-In the [previous post](https://hdimmfh.github.io/posts/2025-11-06-gpu-memory-architecture),  
+In the [previous post]({% post_url 2025-11-06-GPUMemoryArchitecture %}),  
 we explored **the structure of the GPU’s memory system** — how SMs, caches, controllers, and HBM stacks connect.  
 
 ![PCIe Switchs Fabric](https://github.com/hdimmfh/hdimmfh.github.io/blob/main/_data/blog-img-repo/img/gpu/network/pcie_switch_fabric.webp?raw=true)
@@ -84,22 +84,21 @@ the switch simply forwards that PCIe **Transaction Layer Packet (TLP)** to the c
 
 ## ④ Local Node Transfers — CPU ↔ GPU
 
-**Intra-node** data movement uses BARs within the same PCIe fabric.
+**Intra-node** data movement can use DMA or CPU accesses to a device BAR. The diagram shows a CPU write through a GPU BAR aperture.
 
 ```
 CPU → PCIe Root Complex → PCIe Switch → GPU (BAR1 → VRAM)
 ```
 
-1. The CPU issues a DMA or MMIO write to a GPU BAR address.  
+1. The CPU issues an MMIO write to a mapped GPU BAR address.  
 2. The PCIe controller wraps it into **TLPs** (Transaction Layer Packets).  
 3. The switch forwards them to the GPU port.  
 4. The GPU decodes the BAR address, resolves it to a VRAM offset,  
-   and its **DMA engine** performs the actual write into VRAM.
+   and services the write.
 
-> The CPU never moves the bytes itself — it just tells the DMA engine *where* to move them.
+> For a DMA-backed host-to-device copy, the CPU submits the transfer and a GPU copy engine can move the payload from host memory to VRAM.
 
-This mechanism is what enables **GPUDirect Storage (GDS)** —  
-NVMe devices can DMA directly into GPU VRAM via BAR1, bypassing host memory entirely.
+In a supported **GPUDirect Storage (GDS)** configuration, an NVMe device can DMA directly into GPU memory and bypass the host staging buffer.
 
 ---
 
@@ -108,15 +107,12 @@ NVMe devices can DMA directly into GPU VRAM via BAR1, bypassing host memory enti
 Modern GPUs can also communicate directly over PCIe without CPU involvement.
 
 ```
-GPU A (BAR) ↔ PCIe Switch ↔ GPU B (BAR)
+GPU A ↔ PCIe Switch ↔ GPU B
 ```
 
-- Each GPU exposes its memory window through BAR1.  
-- The initiating GPU uses its **DMA engine** to write directly into the peer’s BAR address.  
-- The switch routes the transaction between GPUs.  
-- CUDA’s **peer-to-peer (P2P)** and **NCCL** backends rely on this mechanism.
-
-> BAR-to-BAR transfers are the foundation of **GPUDirect P2P** communication.
+- With supported PCIe P2P, a GPU can issue transactions that target memory mapped by the peer GPU.
+- The PCIe fabric routes those transactions between GPUs.
+- CUDA P2P and NCCL can use this path. Other systems may use NVLink or a different transport.
 
 ---
 
@@ -134,11 +130,11 @@ PCIe ←→ NIC A ──── RDMA Fabric ──── NIC B ←→ PCIe
 ```
 
 Steps:
-1. The CPU driver (e.g., `mlx5_core`) registers GPU memory and exposes it as a **Remote BAR (RKey)**.  
+1. The application or communication library registers a GPU buffer with the RDMA device. The peer uses the remote address and **rkey** to access the registered memory region.  
 2. The NIC’s DMA engine performs PCIe reads/writes directly into that BAR region.  
 3. The remote NIC does the same, completing **GPU↔GPU transfers** with no CPU copy.  
 
-> RDMA turns the BAR window into a globally addressable GPU memory region — enabling *true zero-copy* between nodes.
+> The BAR provides a local PCIe mapping. The rkey authorizes remote access to the registered region, allowing direct transfers between GPU buffers.
 
 ---
 
@@ -153,13 +149,12 @@ PCIe Switch Fabric
    ↓
 GPU BAR (PCIe-visible address)
    ↓
-GPU DMA Engine → Memory Controller → HBM (Physical Data Store)
+Memory Controller → HBM (Physical Data Store)
 ```
 
-- **CPU or NIC** initiates a PCIe transaction to the GPU BAR address.  
-- **PCIe Switch** routes the TLPs to the GPU.  
-- **GPU’s DMA Engine** writes data into VRAM.  
-- The **Memory Controller** inside the GPU moves it into **HBM** through internal DRAM channels.
+- A PCIe requester, such as a NIC performing DMA, issues a write to the mapped GPU address.
+- The PCIe fabric routes the transaction to the GPU.
+- The GPU resolves the BAR address and services the write through its memory subsystem.
 
 Thus, bytes flow from **system or remote memory → PCIe fabric → GPU BAR → HBM stack**.
 
@@ -167,11 +162,11 @@ Thus, bytes flow from **system or remote memory → PCIe fabric → GPU BAR → 
 
 ## ⑧ Why It Matters
 
-In the [previous post](https://hdimmfh.github.io/posts/2025-11-04-inside-gpu-command-pipeline),  
+In the [previous post]({% post_url 2025-11-04-CUDACommandPipeline %}),  
 we saw how *commands* travel to tell the GPU *what* to do.  
 In this post, we examined how *data* actually travels to where it’s needed.  
 
-Together with [GPU Memory Architecture](https://hdimmfh.github.io/posts/2025-11-06-gpu-memory-architecture),  
+Together with [GPU Memory Architecture]({% post_url 2025-11-06-GPUMemoryArchitecture %}),  
 these layers complete the story of **how commands and data meet** inside the GPU.
 
 > Command Path = PFIFO → PBDMA → SMs  
@@ -183,7 +178,7 @@ these layers complete the story of **how commands and data meet** inside the GPU
 
 | Path Type | Initiator | Mechanism | Example |
 |------------|------------|------------|----------|
-| CPU ↔ GPU | CPU DMA | PCIe BAR | GPUDirect Storage |
-| GPU ↔ GPU (local) | GPU DMA | BAR-to-BAR | NCCL / CUDA P2P |
-| GPU ↔ GPU (remote) | NIC DMA | RDMA (Remote BAR) | GPUDirect RDMA |
+| CPU ↔ GPU | Host submits copy | GPU copy engine over PCIe | `cudaMemcpyAsync` |
+| GPU ↔ GPU (local) | GPU | Peer access over PCIe or NVLink | NCCL / CUDA P2P |
+| GPU ↔ GPU (remote) | NIC DMA | RDMA (registered GPU memory) | GPUDirect RDMA |
 

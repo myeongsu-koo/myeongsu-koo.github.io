@@ -8,7 +8,7 @@ tags: [GPU, HBM, CUDA, Memory, Pipeline]
 
 🔍**Understanding the GPU Memory Network**
 
-In the [previous post](https://hdimmfh.github.io/posts/inside-gpu-command-pipeline),  
+In the [previous post]({% post_url 2025-11-04-CUDACommandPipeline %}),  
 we traced **how commands** travel — from the CUDA driver to SMs.  
 Now, to understand **how operands (data)** move,  
 we must first understand the **GPU memory network** that physically delivers that data.
@@ -32,7 +32,7 @@ From compute cores down to physical DRAM:
 SMs → L2 Cache → Memory Controllers → HBM Stacks
 ```
 
-Every byte fetched by a CUDA kernel flows through this route.  
+This diagram shows the path for a global-memory request that reaches HBM. Cache hits can be served on chip.  
 Each layer adds coordination, bandwidth, and parallelism.
 
 ---
@@ -141,8 +141,7 @@ a vertical network that bridges software addresses and physical electrons.
 In the previous article, commands told the GPU **what to do**.  
 In this one, we explored **where the data lives** and **how it moves** when those commands execute.
 
-> Every `ld.global` or `st.global` instruction inside a kernel ultimately traverses  
-> the GMMU → L2 → Controller → HBM hierarchy you just saw.
+> Global-memory requests can be served by the cache hierarchy. Requests that reach HBM pass through a memory controller.
 
 Understanding this path lays the groundwork for the **next post**,  
 where we’ll connect both sides — command flow and data flow —  

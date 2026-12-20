@@ -660,20 +660,7 @@ The key responsibilities are:
 
 ## ⑮ Conclusion
 
-Modern PyTorch execution involves much more than launching CUDA kernels from Python. Between the original model and the final runtime execution lies a compiler stack responsible for graph capture, intermediate representations, automatic differentiation, operator decomposition, optimization, and backend-specific code generation.
-
-Understanding this pipeline provides a mental model for reasoning about performance. Instead of viewing GPU execution as a black box, it becomes possible to identify where Python execution ends, where graph capture begins, how kernels are generated, and why certain optimizations—or performance bottlenecks—occur.
-
-In the following posts, each stage of the pipeline will be explored in greater detail:
-
-- `TorchDynamo` — Bytecode analysis, graph capture, guards, and graph breaks
-- `FX Graph` — Intermediate representation, FakeTensor, and symbolic shapes
-- `AOTAutograd` — Forward/backward graph extraction and operator decomposition
-- `TorchInductor` — Lowering, scheduling, kernel fusion, and optimization
-- `Triton` — GPU kernel generation and interaction with CUDA
-- `Profiler` — Connecting compiler internals with Nsight Systems timelines and real optimization cases
-
-Ultimately, the goal is not simply to understand each compiler component in isolation, but to connect the entire journey—from Python source code to GPU execution—and to use that understanding to analyze and optimize real-world AI workloads.
+Use compiler logs to trace an operation from graph capture to kernel generation. Compare those logs with the runtime timeline to locate costs such as graph breaks, launch overhead, or host synchronization.
 
 ---
 
@@ -692,13 +679,6 @@ Ultimately, the goal is not simply to understand each compiler component in isol
 
 ## TL;DR
 
-- `torch.compile` captures compatible Python tensor operations and sends them through the PyTorch compiler stack.
-- TorchDynamo extracts tensor operations from Python bytecode into FX graphs.
-- FakeTensor and symbolic shapes provide tensor metadata for graph analysis and specialization.
-- AOTAutograd exposes forward and backward computation as compiler-visible graphs.
-- Operator decomposition reduces complex PyTorch operations into smaller ATen or primitive operations.
-- TorchInductor performs lowering, fusion, scheduling, and target-specific code generation.
-- GPU workloads commonly use generated Triton kernels together with existing CUDA library kernels.
-- Graph breaks divide Python execution into multiple compiled and eager regions.
-- Compilation can reduce dispatch and memory overhead, but it does not automatically eliminate every host synchronization.
-- Compiler logs explain graph transformation, while Nsight Systems reveals the actual CPU and GPU runtime behavior.
+- TorchDynamo captures compatible Python tensor operations into FX graphs. FakeTensor and symbolic shapes describe tensor metadata.
+- AOTAutograd exposes forward and backward computation. TorchInductor lowers and schedules operations, then generates or calls CPU and GPU kernels.
+- Compiler logs show how the graph was transformed. Nsight Systems shows when the CPU and GPU did the work.

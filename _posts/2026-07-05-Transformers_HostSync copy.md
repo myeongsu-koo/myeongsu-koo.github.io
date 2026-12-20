@@ -91,7 +91,7 @@ The critical line is
 if good_tokens_per_rank[rank] > 0
 ```
 
-Since `good_tokens_per_rank` contains CUDA tensors returned by `all_gather`, the Python conditional may require evaluating a GPU value on the host. That evaluation can introduce an implicit synchronization, which appears in Nsight Systems as repeated small Device-to-Host memcpy operations together with host-side waiting. Although each synchronization transfers only **8 bytes**, repeating this operation many times creates noticeable bubbles in the execution timeline.
+Since `good_tokens_per_rank` contains CUDA tensors returned by `all_gather`, the Python conditional may require evaluating a GPU value on the host. That evaluation can introduce an implicit synchronization, which appears in Nsight Systems as repeated small Device-to-Host memcpy operations together with host-side waiting. In the captured trace, these copies were **8 bytes** each. Their repetition exposed host-side waits in the execution timeline.
 
 ---
 
@@ -120,11 +120,7 @@ This keeps the filtering on the GPU and avoids evaluating CUDA tensors inside Py
 
 ## ⑤ Upstream Contribution
 
-After confirming the root cause, I opened an issue in the Hugging Face Transformers repository to discuss the unexpected host synchronization observed during Sequence Parallel loss computation.
-
-The discussion concluded that the Python conditional evaluating CUDA tensors could indeed introduce unnecessary host synchronization. A follow-up pull request replaced the Python-side branching with a GPU-side tensor implementation while preserving the original semantics.
-
-The contribution was reviewed by the Transformers maintainers and ultimately merged into the upstream project.
+I reported the host synchronization in Transformers issue #47068 and co-authored the GPU-side aggregation fix in pull request #47073. The PR merged into Transformers on July 10, 2026.
 
 **Related links**
 

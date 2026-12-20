@@ -14,14 +14,13 @@ tags: [GPU, CUDA, Occupancy]
 running on a Streaming Multiprocessor (SM) and the *maximum number of
 warps* that the SM can theoretically support.
 
-![Calculating Theoretical Occupacy](https://github.com/hdimmfh/hdimmfh.github.io/blob/main/_data/blog-img-repo/img/gpu/architecture/sm_block_thread_occupancy.png?raw=true)
-*Figure 1. Theoretical Occupacy.*
+![Calculating Theoretical Occupancy](https://github.com/hdimmfh/hdimmfh.github.io/blob/main/_data/blog-img-repo/img/gpu/architecture/sm_block_thread_occupancy.png?raw=true)
+*Figure 1. Theoretical Occupancy.*
 
 > **Formula:**\
 > Occupancy = `Active Warps per SM` / `Maximum Warps per SM`
 
-It measures how effectively the GPU's parallel resources are being
-utilized.
+It measures how many warp slots are occupied, which helps explain how much opportunity the scheduler has to hide latency.
 
 ---
 
@@ -32,7 +31,7 @@ If your kernel launches only `32 warps on each SM`, then:
 
 > Occupancy = 32 / 64 = 50%
 
-That means only half of the SM's execution slots are actively used.
+That means half of the SM's resident warp slots are occupied.
 
 ---
 
@@ -48,7 +47,7 @@ However, occupancy is **not the sole performance indicator**.
 -   Too high occupancy → less register/shared memory per thread,
     which can reduce efficiency
 
-> In practice, `60~80% occupancy` often yields the best performance --- not 100%.
+> The best occupancy depends on the kernel. Compare runtime and scheduler metrics when changing the launch configuration.
 
 ---
 
@@ -67,8 +66,7 @@ However, occupancy is **not the sole performance indicator**.
 -   **Theoretical Occupancy**\
     Calculated from kernel launch parameters and SM hardware limits
     (e.g., threads, warps, blocks).\
-    It assumes ideal conditions with all available resources used
-    efficiently.
+    It estimates the maximum resident warps for the kernel’s resource usage and launch configuration.
 
 -   **Achieved Occupancy**\
     Measured after execution, showing how many warps were actually
@@ -76,7 +74,7 @@ However, occupancy is **not the sole performance indicator**.
     Tools like `nvprof` or **Nsight Compute** can report this metric.
 
 > **Important Note:**\
-> Theoretical occupancy always assumes the **maximum blocks per SM**.\
+> Theoretical occupancy uses the **maximum blocks that can reside together for that kernel**.\
 > Therefore, it is **usually higher than the achieved occupancy**
 > measured in real runs.
 

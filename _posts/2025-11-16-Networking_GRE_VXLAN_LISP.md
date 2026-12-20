@@ -33,8 +33,8 @@ It’s widely used to run routing protocols (OSPF, EIGRP) across WAN or public n
 *Figure 1. GRE Header and Encapsulation.*
 
 ✔️ **Header creation**
-- New L2 header: **No**  
-- New L3 header (Outer IP): **Yes**  
+- Outer IP header: **Yes**  
+- Outer UDP header: **No**  
 - GRE header: **Yes**
 
 ✔️ **Encapsulation scope**
@@ -62,8 +62,8 @@ VXLAN is the modern data center standard for **extending L2 domains over an L3 I
 *Figure 2. VXLAN Header and Encapsulation.*
 
 ✔️ **Header creation**
-- New L2 header: **Yes (Inner Ethernet preserved)**  
-- New L3/UDP header (Outer IP + UDP): **Yes**  
+- Outer IP header: **Yes**  
+- Outer UDP header: **Yes**  
 - VXLAN header: **Yes**
 
 ✔️ **Encapsulation scope**
@@ -92,8 +92,8 @@ This enables scalable multi-site routing, mobility, and WAN-level optimization.
 *Figure 3. LISP header and Encapsulation.*
 
 ✔️ **Header creation**
-- New L2 header: **No**  
-- New L3 header (Outer RLOC IP): **Yes**  
+- Outer RLOC IP header: **Yes**  
+- Outer UDP header: **Yes**  
 - LISP header: **Yes**
 
 ✔️ **Encapsulation scope**
@@ -117,12 +117,12 @@ This enables scalable multi-site routing, mobility, and WAN-level optimization.
 
 ## ⑤ Comparison Summary
 
-A clean comparison of GRE, VXLAN, and LISP using the six requested criteria:
+The chart shows tunnel headers and payloads. The outer link-layer header depends on the link carrying the packet.
 
 | Category | **GRE** | **VXLAN** | **LISP** |
 |----------|---------|-----------|----------|
-| **1. New L2 header?** | No | Yes ⭐️ | No |
-| **2. New L3 header?** | Yes | Yes | Yes |
+| **1. Outer UDP header?** | No | Yes | Yes |
+| **2. Outer IP header?** | Yes | Yes | Yes |
 | **3. Custom header?** | GRE Header | VXLAN Header | LISP Header |
 | **4. Encapsulation scope** | L3 packet | **Full L2 Ethernet frame** | L3 packet (EID) |
 | **5. Purpose** | Basic tunneling / routing transport | **L2 extension / EVPN / DC overlay** | **ID–Locator separation / SD-WAN / global scalability** |
@@ -132,7 +132,7 @@ A clean comparison of GRE, VXLAN, and LISP using the six requested criteria:
 
 ## ⑥ Practical Notes
 
-- **GRE** = “Classic IP-in-IP tunnel”  
+- **GRE** = “Generic encapsulation over IP”  
 - **VXLAN** = “L2 expansion over an L3 data center fabric”  
 - **LISP** = “Internet/WAN-scale routing abstraction via ID–Locator split”
 
@@ -155,6 +155,6 @@ A clean comparison of GRE, VXLAN, and LISP using the six requested criteria:
 
 - RFC 2784 — GRE  
 - RFC 7348 — VXLAN  
-- RFC 6830 — LISP  
+- [RFC 9300 — LISP](https://www.rfc-editor.org/rfc/rfc9300.html)  
 - Cisco EVPN VXLAN Design Guide  
 - Cisco SD-WAN & LISP Architecture  

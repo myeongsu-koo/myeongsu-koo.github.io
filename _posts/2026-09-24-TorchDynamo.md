@@ -466,90 +466,23 @@ FX Graph #2
 
 ## Key Takeaway
 
-TorchDynamo is not simply a system that converts Python functions into permanent static graphs. It is a **speculative JIT compiler**. Dynamo observes Python execution, captures tensor computation, and specializes the resulting graph under a set of assumptions.
-
-```text
-Python Execution
-      ↓
-Dynamo Tracing
-      ↓
-Graph + Guards
-      ↓
-Compiled Artifact
-```
-
-Guards determine whether that specialization remains valid.
-
-```text
-Runtime Input
-      ↓
-Guard Check
-      │
-      ├── valid → reuse
-      └── invalid → another cached artifact or recompilation
-```
-
-Graph breaks determine where graph capture stops and later resumes. Dynamic shapes reduce unnecessary specialization by representing changing dimensions symbolically when appropriate.
-
-The central optimization question is therefore not simply:
-
-> Should the model be static or dynamic?
-
-A more useful question is:
-
-> Which properties of the workload are truly stable, and which properties should remain dynamic so that compiled artifacts can be reused efficiently?
+Keep stable dimensions static, mark known variable dimensions dynamic, and start with automatic shape handling when the workload is unfamiliar.
 
 ---
 
 ## TL;DR
 
-Q. What does TorchDynamo do?
+Q. When can Dynamo reuse a compiled artifact?
 
-> TorchDynamo observes Python execution and captures compatible computation into FX graphs that can be passed to backend compilers.
+> When its guards match the current runtime state. If none match, Dynamo can compile another specialization.
 
-Q. What is a guard?
+Q. What does a graph break change?
 
-> A guard is a runtime condition that determines whether a previously compiled artifact is still valid for the current execution.
+> It ends the current capture. Python can run outside the graph before Dynamo resumes tracing.
 
-Q. Is a guard the boundary of an FX graph?
+Q. What do dynamic shapes change?
 
-> No. A guard defines the validity domain of a compiled artifact. A graph break defines where graph capture ends.
-
-Q. What is a graph break?
-
-> A graph break occurs when Dynamo stops the current graph capture, executes part of the program outside that graph, and later resumes tracing.
-
-Q. What causes recompilation?
-
-> Recompilation occurs when existing cached compiled artifacts cannot safely handle the current runtime state because their guards do not match.
-
-Q. Does recompilation replace the previous artifact?
-
-> Not necessarily. Multiple compiled specializations can exist for the same Python code and can be reused when their guards match future inputs.
-
-Q. What does `dynamic=False` do?
-
-> It specializes tensor sizes, which can cause recompilation when those sizes change.
-
-Q. What does `dynamic=True` do?
-
-> It attempts to make sizes dynamic from the first compilation so that one compiled artifact can handle multiple sizes when possible.
-
-Q. What does `dynamic=None` do?
-
-> It initially specializes statically and attempts to generalize changing dimensions after observing shape-driven recompilation.
-
-Q. Is a symbolic shape attached to the runtime tensor?
-
-> No. Symbolic shapes are compiler representations. Runtime tensors still have concrete sizes.
-
-Q. Can a dynamic compiled function feed a static compiled function?
-
-> Yes. However, varying upstream output shapes may cause the static downstream function to accumulate multiple specializations.
-
-Q. What is a reasonable shape policy?
-
-> Keep known stable dimensions static, explicitly mark known changing dimensions dynamic, and use the default automatic behavior when the workload has not yet been characterized.
+> Symbolic dimensions allow compatible inputs of different sizes to share a compiled artifact. Runtime guards still apply.
 
 ---
 

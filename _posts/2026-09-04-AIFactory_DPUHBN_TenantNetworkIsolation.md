@@ -743,21 +743,9 @@ VXLAN Decapsulation
 Remote Tenant VRF
 ```
 
-The main points are:
-
-- HBN is the DPU-side network service.
-- NICo VPCs use separate VRFs and a pure EVPN Type-5 L3 overlay.
-- The Host-DPU `/31` is a tenant-side L3 attachment network, not the VXLAN transport network.
-- `/31` attachment prefixes must be unique inside the same VRF, but can overlap across different VRFs.
-- `vpc-dpu-lo` is the per-VPC DPU VTEP and EVPN Type-5 next hop.
-- The physical underlay provides reachability between VTEPs.
-- L3VNI identifies the tenant VRF context across the VXLAN overlay.
-- The receiving DPU terminates the VXLAN tunnel and maps the L3VNI back to the corresponding VPC VRF.
-- Routing and NSG policy are separate: VRF/EVPN determines reachability, while NSG determines permitted L3/L4 flows.
-- NICo NSGs are materialized as NVUE/HBN ACL configuration and enforced by the HBN dataplane.
-- Inter-VPC isolation is primarily provided by separate VRFs.
-- OVN-Kubernetes provides a separate workload-networking and policy domain.
-- `DPUServiceChain` describes traffic steering between DPU services; it is not itself a firewall or packet-processing service.
+- **Routing:** HBN uses a tenant VRF and EVPN Type-5 routes. The L3VNI identifies the tenant context across VXLAN.
+- **Policy:** NICo programs NSG rules as HBN ACLs, which the HBN dataplane enforces.
+- **Workload networking:** OVN-Kubernetes applies its own network policy. DPF service chaining steers traffic between OVN and HBN.
 
 ---
 
